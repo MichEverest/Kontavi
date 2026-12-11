@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: kontavi
+  datasource:
+    url: ${KONTAVI_DB_URL:jdbc:postgresql://localhost:5432/kontavi}
+    username: ${KONTAVI_DB_USUARIO:kontavi}
+    password: ${KONTAVI_DB_CLAVE:kontavi}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.batch_size: 200
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: always
+
+server:
+  port: ${PORT:8080}
+
+kontavi:
+  cors:
+    origenes-permitidos: ${KONTAVI_CORS_ORIGENES:http://localhost:4200}
+
+  helius:
+    url-base: ${KONTAVI_HELIUS_URL:https://api-mainnet.helius-rpc.com}
+    api-key: ${KONTAVI_HELIUS_API_KEY:}
+    max-paginas: 50
+
+  coingecko:
+    url-base: ${KONTAVI_COINGECKO_URL:https://api.coingecko.com/api/v3}
+    api-key: ${KONTAVI_COINGECKO_API_KEY:}
+    cabecera-api-key: ${KONTAVI_COINGECKO_CABECERA:x-cg-demo-api-key}
+
+    ids:
+      BTC: bitcoin
+      ETH: ethereum
+      SOL: solana
+      USDT: tether
+      USDC: usd-coin
+      BNB: binancecoin
+      XRP: ripple
+      ADA: cardano
+      DOGE: dogecoin
+      MATIC: matic-network
+      POL: polygon-ecosystem-token
+      LTC: litecoin
+      DOT: polkadot
+      AVAX: avalanche-2
+      LINK: chainlink
+      TRX: tron
+      JUP: jupiter-exchange-solana
+      BONK: bonk
+      JTO: jito-governance-token
+      RAY: raydium
+      PYTH: pyth-network
+      WIF: dogwifcoin
+      MXNB: mxnb
+
+  trm:
+    url-base: ${KONTAVI_TRM_URL:https://www.datos.gov.co}
+
+  precios:
+    tolerancia-horas: 24
+
+  solana:
+    tokens:
+      "[So11111111111111111111111111111111111111112]": SOL
+      "[EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v]": USDC
+      "[Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB]": USDT
+      "[JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN]": JUP
+      "[DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263]": BONK
+      "[jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL]": JTO
+      "[4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R]": RAY
+      "[HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3]": PYTH
+      "[EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm]": WIF
+
+  fiscal:
+    anios-tenencia-ganancia-ocasional: 2
+    tarifa-ganancia-ocasional: 0.15
+    tope-ingresos-brutos-uvt: 1400
+    tope-patrimonio-bruto-uvt: 4500
+    tope-movimientos-uvt: 1400
+    anios:
+      2021:
+        uvt: 36308
+        tarifa-ganancia-ocasional: 0.10
+      2022:
+        uvt: 38004
+        tarifa-ganancia-ocasional: 0.10
+      2023:
+        uvt: 42412
+      2024:
+        uvt: 47065
+      2025:
+        uvt: 49799
+      2026:
+        uvt: 52374

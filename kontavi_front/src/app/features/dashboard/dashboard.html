@@ -1,0 +1,125 @@
+<section class="encabezado-pagina">
+  <div>
+    <span class="etiqueta">Año gravable {{ estado.anio() }}</span>
+    <h1>Tu año cripto, en pesos</h1>
+    <p>Ganancias y pérdidas realizadas de todas tus wallets y exchanges, clasificadas como las pide la declaración de renta.</p>
+  </div>
+  <div class="fila">
+    <kv-selector-anio />
+    <button kvBoton variante="secundario" [cargando]="estado.cargando()" (click)="estado.cargar()">Recalcular</button>
+  </div>
+</section>
+
+@if (estado.error() && !r()) {
+  <kv-tarjeta titulo="No se pudo calcular el reporte" class="aviso-error">
+    <p class="texto-2">{{ estado.error() }}</p>
+    <div class="fila acciones">
+      <button kvBoton variante="primario" (click)="estado.cargar()">Reintentar</button>
+    </div>
+  </kv-tarjeta>
+} @else if (!r()) {
+  <div class="rejilla heroe">
+    @for (i of [1, 2, 3]; track i) {
+      <kv-tarjeta class="esqueleto"><div class="brillo"></div></kv-tarjeta>
+    }
+  </div>
+} @else if (!estado.hayDatos()) {
+  <kv-tarjeta class="vacio">
+    <div class="gota-grande" aria-hidden="true"></div>
+    <h2>Aún no hay movimientos para {{ estado.anio() }}</h2>
+    <p class="texto-2">Conecta una wallet de Solana (solo lectura, con su dirección pública) o sube el CSV que exporta tu exchange.</p>
+    <div class="fila acciones centrada">
+      <a kvBoton variante="primario" routerLink="/wallets">Conectar wallet</a>
+      <a kvBoton variante="secundario" routerLink="/importar">Importar CSV</a>
+    </div>
+  </kv-tarjeta>
+} @else {
+  @let rep = r()!;
+  <div class="rejilla heroe" [class.recargando]="estado.cargando()">
+    <kv-tarjeta titulo="Resultado del año" subtitulo="Ganancia neta realizada">
+      <div class="medidor">
+        <kv-medidor-circular [valor]="margen()" [tono]="tonoResultado()" etiqueta="Margen sobre ingresos">
+          <span class="etiqueta">{{ rep.gananciaNetaCop > 0 ? '▲ Ganancia' : rep.gananciaNetaCop < 0 ? '▼ Pérdida' : 'Sin resultado' }}</span>
+          <strong class="valor-heroe cifra">{{ rep.gananciaNetaCop | cop: 'signo-compacto' }}</strong>
+          <span class="nota cifra">{{ margen() * 100 | number: '1.0-1' }} % de los ingresos</span>
+        </kv-medidor-circular>
+      </div>
+      <div class="desglose">
+        @for (c of rep.categorias; track c.categoria) {
+          <div>
+            <span class="etiqueta">{{ ETIQUETA_CATEGORIA[c.categoria] }}</span>
+            <strong class="cifra" [class.positivo]="c.gananciaNetaCop > 0" [class.negativo]="c.gananciaNetaCop < 0">
+              {{ c.gananciaNetaCop | cop: 'signo-compacto' }}
+            </strong>
+            <small>{{ c.operaciones }} {{ c.operaciones === 1 ? 'operación' : 'operaciones' }}</small>
+          </div>
+        }
+      </div>
+    </kv-tarjeta>
+
+    <kv-tarjeta titulo="Confianza del cálculo" subtitulo="Precios encontrados y costos de adquisición conocidos">
+      <div class="medidor">
+        <kv-medidor-circular [valor]="confianza().puntaje / 100" [tono]="confianza().tono" etiqueta="Confianza del cálculo">
+          <span class="etiqueta">{{ confianza().nivel }}</span>
+          <strong class="valor-heroe cifra">{{ confianza().puntaje }}<small>/100</small></strong>
+          <span class="nota">{{ rep.advertencias.length }} {{ rep.advertencias.length === 1 ? 'advertencia' : 'advertencias' }}</span>
+        </kv-medidor-circular>
+      </div>
+      @if (rep.advertencias.length) {
+        <ul class="advertencias">
+          @for (a of rep.advertencias.slice(0, 2); track $index) {
+            <li>{{ a }}</li>
+          }
+        </ul>
+        <a routerLink="/reportes" class="enlace">Ver detalle en el reporte →</a>
+      } @else {
+        <p class="texto-3 centro">Todas las operaciones tienen precio y costo de adquisición.</p>
+      }
+    </kv-tarjeta>
+
+    <div class="cifras">
+      @for (c of cifras(); track c.etiqueta) {
+        <kv-tarjeta [compacta]="true">
+          <span class="etiqueta">{{ c.etiqueta }}</span>
+          <strong class="cifra valor">{{ c.valor | cop: 'compacto' }}</strong>
+          <small class="texto-3">{{ c.nota }}</small>
+        </kv-tarjeta>
+      }
+    </div>
+  </div>
+
+  <div class="rejilla dos">
+    <kv-tarjeta titulo="Ganancia realizada por mes" [subtitulo]="'Enero a diciembre de ' + rep.anio">
+      <kv-grafico-mensual [valores]="rep.gananciaMensual" />
+    </kv-tarjeta>
+
+    <kv-tarjeta titulo="Topes de declaración" [subtitulo]="'UVT ' + (rep.parametros.uvt | cop)">
+      <div class="pila umbrales">
+        @for (u of rep.umbrales; track u.nombre) {
+          <kv-medidor-barra [valor]="u.valorCop" [tope]="u.topeCop" [etiqueta]="u.nombre">
+            <span class="cifra">{{ u.valorCop | cop: 'compacto' }}</span>
+            <span class="cifra">tope {{ u.topeCop | cop: 'compacto' }} · {{ u.topeUvt | number }} UVT</span>
+          </kv-medidor-barra>
+        }
+      </div>
+      <p class="aclaracion">Solo considera tus movimientos cripto. Los topes reales suman todos tus ingresos y patrimonio.</p>
+    </kv-tarjeta>
+  </div>
+
+  @if (posiciones().length) {
+    <kv-tarjeta titulo="Posiciones al cierre" subtitulo="Saldo y costo fiscal al 31 de diciembre">
+      <div class="posiciones">
+        @for (p of posiciones(); track p.activo) {
+          <div class="posicion">
+            <span class="ficha" aria-hidden="true">{{ p.activo.replace('SPL:', '').slice(0, 2) }}</span>
+            <div>
+              <strong>{{ p.activo.startsWith('SPL:') ? 'Token SPL' : p.activo }}</strong>
+              <small class="cifra">{{ p.cantidad | cantidad }}</small>
+            </div>
+            <span class="cifra costo">{{ p.costoCop | cop: 'compacto' }}</span>
+          </div>
+        }
+      </div>
+    </kv-tarjeta>
+  }
+}

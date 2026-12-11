@@ -1,0 +1,67 @@
+<section class="encabezado-pagina">
+  <div>
+    <span class="etiqueta">Solo lectura</span>
+    <h1>Wallets</h1>
+    <p>Kontavi lee el historial público de la dirección. Nunca te pediremos una frase semilla ni una clave privada.</p>
+  </div>
+</section>
+
+<kv-tarjeta titulo="Conectar una wallet de Solana" subtitulo="Pega la dirección pública (la que compartes para recibir)">
+  <form class="formulario" (submit)="registrar($event)">
+    <kv-campo
+      class="direccion"
+      etiqueta="Dirección pública"
+      placeholder="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+      [(valor)]="direccion"
+      [error]="errorDireccion()"
+      ayuda="Ejemplo: la dirección que muestra Phantom o Solflare al tocar «Recibir»."
+      [maximo]="64"
+    />
+    <kv-campo etiqueta="Alias (opcional)" placeholder="Phantom personal" [(valor)]="alias" [maximo]="80" />
+    <button kvBoton variante="primario" type="submit" [disabled]="!puedeRegistrar()" [cargando]="registrando()">Conectar</button>
+  </form>
+</kv-tarjeta>
+
+<div class="lista-titulo">
+  <h2>Conectadas</h2>
+  <span class="etiqueta">{{ wallets().length }}</span>
+</div>
+
+@if (cargandoLista()) {
+  <p class="texto-3">Cargando…</p>
+} @else if (!wallets().length) {
+  <kv-tarjeta [compacta]="true" class="vacia">
+    <p>Todavía no hay wallets. Si operas en exchanges, también puedes <a routerLink="/importar">importar su CSV</a>.</p>
+  </kv-tarjeta>
+} @else {
+  <div class="rejilla wallets">
+    @for (w of wallets(); track w.id) {
+      <kv-tarjeta [compacta]="true" class="wallet">
+        <div class="cabeza">
+          <span class="red" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 17h11l3-3H8zM5 10h11l3-3H8zM8 13.5h11l-3-3H5z" /></svg>
+          </span>
+          <div class="nombre">
+            <strong>{{ w.alias || 'Wallet Solana' }}</strong>
+            <button type="button" class="direccion-corta" (click)="copiar(w.direccion)" [attr.aria-label]="'Copiar dirección ' + w.direccion">
+              <code>{{ w.direccion | direccionCorta: 6 }}</code>
+              <span>{{ copiada() === w.direccion ? '✓ Copiada' : 'Copiar' }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="estado">
+          <span class="punto" [class.activo]="!!w.ultimaSincronizacion" aria-hidden="true"></span>
+          Sincronizada {{ w.ultimaSincronizacion | haceCuanto }}
+        </div>
+        <div class="fila acciones">
+          <button kvBoton variante="primario" [pequeno]="true" [cargando]="sincronizando().has(w.id)" [disabled]="sincronizando().has(w.id)" (click)="sincronizar(w)">
+            {{ sincronizando().has(w.id) ? 'Sincronizando' : 'Sincronizar' }}
+          </button>
+          <button kvBoton [variante]="confirmarEliminar() === w.id ? 'peligro' : 'fantasma'" [pequeno]="true" (click)="eliminar(w)">
+            {{ confirmarEliminar() === w.id ? '¿Eliminar? Confirmar' : 'Eliminar' }}
+          </button>
+        </div>
+      </kv-tarjeta>
+    }
+  </div>
+}

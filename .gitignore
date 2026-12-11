@@ -1,0 +1,13 @@
+.env
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+kontavi_back/.gradle/
+kontavi_back/build/
+kontavi_back/.kotlin/
+
+kontavi_front/node_modules/
+kontavi_front/dist/
+kontavi_front/.angular/

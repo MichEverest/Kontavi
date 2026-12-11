@@ -1,0 +1,90 @@
+<section class="encabezado-pagina">
+  <div>
+    <span class="etiqueta">Exchanges</span>
+    <h1>Importar historial</h1>
+    <p>Sube el CSV que exporta tu exchange. Puedes subir el mismo archivo varias veces: los movimientos ya importados no se duplican.</p>
+  </div>
+</section>
+
+<div class="rejilla distribucion">
+  <kv-tarjeta>
+    <div class="selector">
+      <kv-segmentado [opciones]="opciones" [(valor)]="exchange" />
+    </div>
+
+    <label
+      kvLiquido
+      class="zona"
+      [class.arrastrando]="arrastrando()"
+      [class.con-archivo]="!!archivo()"
+      (dragover)="arrastrar($event, true)"
+      (dragleave)="arrastrar($event, false)"
+      (drop)="soltar($event)"
+    >
+      <input type="file" accept=".csv,text/csv" class="sr-only" (change)="seleccionar($event)" />
+      <span class="icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
+      </span>
+      @if (archivo(); as a) {
+        <strong>{{ a.name }}</strong>
+        <small>{{ tamano(a.size) }} · toca para cambiarlo</small>
+      } @else {
+        <strong>Arrastra aquí el CSV de {{ exchange() === 'binance' ? 'Binance' : 'Bitso' }}</strong>
+        <small>o toca para elegirlo · máximo 20 MB</small>
+      }
+    </label>
+
+    <div class="fila pie">
+      <button kvBoton variante="primario" [disabled]="!archivo()" [cargando]="subiendo()" (click)="importar()">
+        {{ subiendo() ? 'Importando y recalculando' : 'Importar' }}
+      </button>
+      @if (archivo()) {
+        <button kvBoton variante="fantasma" (click)="archivo.set(null)">Quitar</button>
+      }
+    </div>
+  </kv-tarjeta>
+
+  <kv-tarjeta titulo="Cómo exportar" [subtitulo]="exchange() === 'binance' ? 'Desde Binance web' : 'Desde Bitso web'">
+    <ol class="pasos">
+      @for (p of guia().pasos; track p) {
+        <li>{{ p }}</li>
+      }
+    </ol>
+    <span class="etiqueta">Columnas esperadas</span>
+    <p class="columnas">{{ guia().columnas }}</p>
+  </kv-tarjeta>
+</div>
+
+@if (resultado(); as r) {
+  <kv-tarjeta titulo="Resultado de la importación" class="resultado">
+    <dl class="conteos">
+      <div><dt>Leídas</dt><dd class="cifra">{{ r.leidas }}</dd></div>
+      <div class="destacado"><dt>Nuevas</dt><dd class="cifra">{{ r.nuevas }}</dd></div>
+      <div><dt>Ya existían</dt><dd class="cifra">{{ r.duplicadas }}</dd></div>
+      <div><dt>Descartadas</dt><dd class="cifra">{{ r.descartadas }}</dd></div>
+    </dl>
+
+    @if (r.resumenAnioActual; as s) {
+      <div class="resumen">
+        <span>Resultado {{ s.anio }} recalculado:</span>
+        <strong class="cifra" [class.positivo]="s.gananciaNetaCop > 0" [class.negativo]="s.gananciaNetaCop < 0">
+          {{ s.gananciaNetaCop | cop: 'signo' }}
+        </strong>
+        <a routerLink="/">Ver resumen →</a>
+      </div>
+    }
+    @if (r.errorRecalculo) {
+      <p class="aviso">{{ r.errorRecalculo }}</p>
+    }
+    @if (r.advertencias.length) {
+      <details>
+        <summary>{{ r.advertencias.length }} filas con observaciones</summary>
+        <ul>
+          @for (a of r.advertencias; track $index) {
+            <li>{{ a }}</li>
+          }
+        </ul>
+      </details>
+    }
+  </kv-tarjeta>
+}

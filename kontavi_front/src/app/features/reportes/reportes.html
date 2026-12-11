@@ -1,0 +1,197 @@
+<section class="encabezado-pagina">
+  <div>
+    <span class="etiqueta">Reporte fiscal</span>
+    <h1>Reporte {{ estado.anio() }}</h1>
+    <p>Detalle de cada enajenación con su costo, tiempo de tenencia y categoría. Úsalo como soporte al preparar tu declaración.</p>
+  </div>
+  <div class="fila">
+    <kv-selector-anio />
+    <button kvBoton variante="secundario" [cargando]="exportando() === 'XLSX'" [disabled]="!r()" (click)="exportar('XLSX')">Excel</button>
+    <button kvBoton variante="primario" [cargando]="exportando() === 'PDF'" [disabled]="!r()" (click)="exportar('PDF')">Descargar PDF</button>
+  </div>
+</section>
+
+<kv-tarjeta [compacta]="true" class="metodo">
+  <div class="metodo-contenido">
+    <div>
+      <span class="etiqueta">Método de costeo</span>
+      <p>
+        @if (estado.metodo() === 'PROMEDIO_PONDERADO') {
+          Cada venta toma como costo el <strong>promedio ponderado</strong> de todas las unidades que tenías de ese activo, sumando wallets y exchanges.
+        } @else {
+          Cada venta consume primero las <strong>unidades más antiguas</strong>, a su propio costo de compra.
+        }
+        El método cambia el resultado: elige uno y mantenlo año tras año.
+      </p>
+    </div>
+    <kv-segmentado [opciones]="opcionesMetodo" [valor]="estado.metodo()" (valorChange)="cambiarMetodo($event)" />
+  </div>
+</kv-tarjeta>
+
+@if (estado.error() && !r()) {
+  <kv-tarjeta titulo="No se pudo calcular el reporte">
+    <p class="texto-2">{{ estado.error() }}</p>
+    <div class="fila espacio"><button kvBoton variante="primario" (click)="estado.cargar()">Reintentar</button></div>
+  </kv-tarjeta>
+} @else if (!r()) {
+  <p class="texto-3 espacio">Calculando…</p>
+} @else {
+  @let rep = r()!;
+  <div class="cuerpo" [class.recargando]="estado.cargando()">
+    <div class="rejilla totales">
+      <kv-tarjeta [compacta]="true">
+        <span class="etiqueta">Ganancia neta</span>
+        <strong class="cifra grande" [class.positivo]="rep.gananciaNetaCop > 0" [class.negativo]="rep.gananciaNetaCop < 0">
+          {{ rep.gananciaNetaCop | cop: 'signo' }}
+        </strong>
+      </kv-tarjeta>
+      <kv-tarjeta [compacta]="true">
+        <span class="etiqueta">Ingresos de enajenaciones</span>
+        <strong class="cifra grande">{{ rep.ingresosBrutosCop - rep.recompensasCop | cop }}</strong>
+      </kv-tarjeta>
+      <kv-tarjeta [compacta]="true">
+        <span class="etiqueta">Costos</span>
+        <strong class="cifra grande">{{ rep.costosCop | cop }}</strong>
+      </kv-tarjeta>
+      <kv-tarjeta [compacta]="true">
+        <span class="etiqueta">Recompensas</span>
+        <strong class="cifra grande">{{ rep.recompensasCop | cop }}</strong>
+      </kv-tarjeta>
+    </div>
+
+    <div class="rejilla dos">
+      <kv-tarjeta titulo="Por categoría fiscal" [subtitulo]="'Tenencia de ' + rep.parametros.aniosTenenciaGananciaOcasional + ' años o más → ganancia ocasional'">
+        <div class="tabla-envoltura">
+          <table>
+            <thead>
+              <tr><th>Categoría</th><th class="num">Operaciones</th><th class="num">Ingresos</th><th class="num">Costos</th><th class="num">Neto</th></tr>
+            </thead>
+            <tbody>
+              @for (c of rep.categorias; track c.categoria) {
+                <tr>
+                  <th scope="row">{{ ETIQUETA_CATEGORIA[c.categoria] }}</th>
+                  <td class="num cifra">{{ c.operaciones }}</td>
+                  <td class="num cifra">{{ c.ingresosCop | cop }}</td>
+                  <td class="num cifra">{{ c.costosCop | cop }}</td>
+                  <td class="num cifra" [class.positivo]="c.gananciaNetaCop > 0" [class.negativo]="c.gananciaNetaCop < 0">{{ c.gananciaNetaCop | cop: 'signo' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="impuesto">
+          <span>Impuesto estimado de ganancia ocasional ({{ rep.parametros.tarifaGananciaOcasional * 100 | number: '1.0-1' }} %)</span>
+          <strong class="cifra">{{ rep.impuestoGananciaOcasionalEstimadoCop | cop }}</strong>
+        </div>
+      </kv-tarjeta>
+
+      <kv-tarjeta titulo="Topes de declaración" [subtitulo]="'UVT ' + rep.anio + ': ' + (rep.parametros.uvt | cop)">
+        <div class="pila umbrales">
+          @for (u of rep.umbrales; track u.nombre) {
+            <kv-medidor-barra [valor]="u.valorCop" [tope]="u.topeCop" [etiqueta]="u.nombre">
+              <span>{{ u.descripcion }}</span>
+            </kv-medidor-barra>
+          }
+        </div>
+        <p class="nota">Patrimonio cripto al cierre (costo fiscal): <strong class="cifra">{{ rep.patrimonioCriptoCostoFiscalCop | cop }}</strong></p>
+      </kv-tarjeta>
+    </div>
+
+    <kv-tarjeta titulo="Operaciones" [subtitulo]="operaciones().length + ' enajenaciones en ' + rep.anio">
+      <div class="filtros">
+        <kv-segmentado [opciones]="opcionesFiltro" [(valor)]="filtro" />
+        @if (sinCosto()) {
+          <span class="marca-sin-costo">* {{ sinCosto() }} sin costo de adquisición conocido (se tomó 0)</span>
+        }
+      </div>
+      @if (operaciones().length) {
+        <div class="tabla-envoltura">
+          <table class="operaciones">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Activo</th>
+                <th class="num">Cantidad</th>
+                <th class="num">Ingreso</th>
+                <th class="num">Costo</th>
+                <th class="num">Resultado</th>
+                <th class="num">Tenencia</th>
+                <th>Categoría</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of visibles(); track o.transaccionId + o.fechaAdquisicion) {
+                <tr>
+                  <td>{{ o.fecha | date: 'mediumDate' }}</td>
+                  <td>
+                    <span class="activo">{{ o.activo.startsWith('SPL:') ? 'SPL' : o.activo }}</span>
+                    <small class="tipo">{{ o.tipo === 'PERMUTA' ? 'permuta' : 'venta' }}</small>
+                  </td>
+                  <td class="num cifra">{{ o.cantidad | cantidad }}</td>
+                  <td class="num cifra">{{ o.ingresoCop | cop }}</td>
+                  <td class="num cifra">{{ o.costoCop | cop }}{{ o.costoConocido ? '' : ' *' }}</td>
+                  <td class="num cifra" [class.positivo]="o.gananciaCop > 0" [class.negativo]="o.gananciaCop < 0">{{ o.gananciaCop | cop: 'signo' }}</td>
+                  <td class="num cifra">{{ o.diasTenencia | number }} d</td>
+                  <td>
+                    <span class="pastilla" [class.go]="o.categoria === 'GANANCIA_OCASIONAL'">
+                      {{ o.categoria === 'GANANCIA_OCASIONAL' ? 'Ganancia ocasional' : 'Renta líquida' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (operaciones().length > limite()) {
+          <div class="fila espacio centrada">
+            <button kvBoton variante="secundario" [pequeno]="true" (click)="limite.set(limite() + 100)">
+              Mostrar más ({{ operaciones().length - limite() }} restantes)
+            </button>
+          </div>
+        }
+      } @else {
+        <p class="texto-3">No hay enajenaciones en esta categoría.</p>
+      }
+    </kv-tarjeta>
+
+    <div class="rejilla dos">
+      <kv-tarjeta titulo="Posiciones al 31 de diciembre" subtitulo="Base para la casilla de patrimonio">
+        @if (rep.posicionesAlCierre.length) {
+          <div class="tabla-envoltura">
+            <table>
+              <thead><tr><th>Activo</th><th class="num">Cantidad</th><th class="num">Costo fiscal</th></tr></thead>
+              <tbody>
+                @for (p of rep.posicionesAlCierre; track p.activo) {
+                  <tr>
+                    <th scope="row" class="activo-largo">{{ p.activo }}</th>
+                    <td class="num cifra">{{ p.cantidad | cantidad }}</td>
+                    <td class="num cifra">{{ p.costoCop | cop }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="texto-3">Sin saldos al cierre del año.</p>
+        }
+      </kv-tarjeta>
+
+      <kv-tarjeta titulo="Advertencias del cálculo" [subtitulo]="'Confianza ' + rep.confianza + '/100'">
+        @if (rep.advertencias.length) {
+          <ul class="advertencias">
+            @for (a of rep.advertencias; track $index) {
+              <li>{{ a }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="texto-3">Sin advertencias: todas las operaciones tienen precio y costo conocido.</p>
+        }
+      </kv-tarjeta>
+    </div>
+
+    <p class="legal">
+      Generado {{ rep.generadoEn | date: 'medium' }} · {{ ETIQUETA_METODO[rep.metodo] }}. Kontavi es una herramienta de organización y cálculo:
+      no presenta declaraciones ante la DIAN ni constituye asesoría tributaria. Verifica estos valores con un contador público.
+    </p>
+  </div>
+}
